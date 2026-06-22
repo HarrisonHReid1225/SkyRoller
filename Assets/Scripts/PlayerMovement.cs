@@ -4,19 +4,16 @@ using UnityEngine.InputSystem;
 
 public class PlayerMovement : MonoBehaviour
 {
-    float forwardSpeed = 8f;
-    float sideSpeed = 6f;
+    [SerializeField] float forwardSpeed = 8f;
+    [SerializeField] float sideSpeed = 6f;
 
-    Rigidbody rb;
-
-    Vector2 moveInput;
-
-    float currentSideInput;
-    float sideVelocity;
-
-    float originalForwardSpeed;
+    private Rigidbody rb;
+    private Vector2 moveInput;
+    private float currentSideInput;
+    private float sideVelocity;
+    private float originalForwardSpeed;
+    private bool canMove = true;
     
-    // Start is called once before the first execution of Update after the MonoBehaviour is created
     void Start()
     {
         rb = GetComponent<Rigidbody>();
@@ -25,6 +22,7 @@ public class PlayerMovement : MonoBehaviour
 
     public void ActivateSpeedBoost(float boostSpeed, float duration)
     {
+        if (!canMove) return;
         StartCoroutine(SpeedBoostRoutine(boostSpeed, duration));
     }
 
@@ -35,13 +33,48 @@ public class PlayerMovement : MonoBehaviour
         forwardSpeed = originalForwardSpeed;
     }
 
+    // Slowdown Hazard Hook
+    public void ApplyMudSlowdown(float slowFactor, float duration)
+    {
+        if (!canMove) return;
+        StartCoroutine(SlowdownRoutine(slowFactor, duration));
+    }
+
+    private IEnumerator SlowdownRoutine(float slowFactor, float duration)
+    {
+        forwardSpeed = originalForwardSpeed * slowFactor;
+        yield return new WaitForSeconds(duration);
+        forwardSpeed = originalForwardSpeed;
+    }
+
+    // Reverse Controls Hazard Hook
+    public void ApplyInvertedControls(float duration)
+    {
+        if (!canMove) return;
+        StartCoroutine(InvertRoutine(duration));
+    }
+
+    private IEnumerator InvertRoutine(float duration)
+    {
+        sideSpeed = -Mathf.Abs(sideSpeed);
+        yield return new WaitForSeconds(duration);
+        sideSpeed = Mathf.Abs(sideSpeed);
+    }
+
     void OnMove(InputValue value)
     {
+        if (!canMove) return;
         moveInput = value.Get<Vector2>();
     }
 
     void FixedUpdate()
     {
+        if (!canMove)
+        {
+            rb.linearVelocity = Vector3.zero;
+            return;
+        }
+
         currentSideInput = Mathf.SmoothDamp(
             currentSideInput,
             moveInput.x,
@@ -58,9 +91,13 @@ public class PlayerMovement : MonoBehaviour
         rb.linearVelocity = movement;
     }
 
-    // Update is called once per frame
-    void Update()
+    public void DisableMovement()
     {
-        
+        canMove = false;
+        if (rb != null)
+        {
+            rb.linearVelocity = Vector3.zero;
+            rb.isKinematic = true;
+        }
     }
 }
